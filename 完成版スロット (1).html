@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>RED GOD SLOT + Roulette</title>
+<style>
+body{
+  margin:0;
+  background: radial-gradient(circle,#aa0000,#220000);
+  font-family:'Arial Black',sans-serif;
+  color:gold;
+  text-align:center;
+  overflow:hidden;
+}
+h1{margin-top:20px;text-shadow:0 0 20px yellow;}
+#playerLabel{position:fixed;top:10px;left:10px;color:yellow;font-size:18px;}
+#combo{position:fixed;top:10px;right:20px;color:orange;font-size:20px;}
+.slot-wrapper, .roulette-wrapper{display:flex;justify-content:center;align-items:center;gap:40px;margin-top:30px;}
+.slot-area{display:flex;gap:20px;justify-content:center;width:100%;}
+.reel-box{display:flex;flex-direction:column;align-items:center;}
+.reel{width:100px;height:300px;overflow:hidden;border:4px solid gold;background:black;position:relative;}
+.strip{position:absolute;width:100%;}
+.symbol{height:100px;font-size:50px;display:flex;align-items:center;justify-content:center;}
+.spin{animation:spin 0.35s linear infinite;}
+@keyframes spin{from{transform:translateY(-600px);} to{transform:translateY(0);}}
+.line{position:absolute;width:100%;height:100px;border-top:2px solid yellow;border-bottom:2px solid yellow;pointer-events:none;top:100px;}
+button{padding:8px 18px;font-size:16px;font-weight:bold;background:red;color:white;border:none;border-radius:10px;cursor:pointer;margin-top:5px;}
+.bet-control{display:flex;justify-content:center;align-items:center;gap:15px;margin-top:10px;}
+.bet-btn{width:40px;height:40px;font-size:20px;border-radius:50%;}
+#effect{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:60px;font-weight:bold;opacity:0;transition:opacity 0.2s;text-shadow:0 0 10px yellow;}
+#chest{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font-size:40px;display:none;cursor:pointer;}
+.paytable{background:#111;color:white;padding:10px;border:2px solid gold;width:220px;margin:20px auto;text-align:left;}
+#rouletteBtn, #backToSlot{display:none;position:fixed;bottom:30px;left:50%;transform:translateX(-50%);padding:15px 25px;font-size:20px;background:blue;color:white;border:none;border-radius:10px;cursor:pointer;}
+.roulette-wrapper{display:none;flex-direction:row;width:100%;height:500px;justify-content:center;align-items:center;}
+#rouletteCanvas{border:2px solid gold;background:black;}
+.roulette-ui{position:fixed;top:20px;right:20px;color:white;font-size:18px;text-align:left;background:rgba(0,0,0,0.7);padding:10px;border:2px solid gold;border-radius:10px;}
+.roulette-ui button{margin-left:5px;}
+#rouletteArrow{position:absolute;width:0;height:0;border-left:15px solid transparent;border-right:15px solid transparent;border-bottom:30px solid yellow;top:50px;left:50%;transform:translateX(-50%);}
+</style>
+</head>
+<body>
+
+<div id="playerLabel"></div>
+<div id="combo">COMBO: 0</div>
+
+<h1>RED GOD SLOT</h1>
+<div>所持金: <span id="money">300</span>円</div>
+
+<div class="bet-control">
+  <button class="bet-btn" onclick="changeBet(-10)">−</button>
+  <div>掛け金: <span id="bet">10</span>円</div>
+  <button class="bet-btn" onclick="changeBet(10)">＋</button>
+</div>
+
+<div class="slot-wrapper" id="slotScreen">
+  <div class="slot-area">
+    <div class="reel-box">
+      <div class="reel"><div class="line"></div><div class="strip" id="r0"></div></div>
+      <button onclick="stopReel(0)">STOP</button>
+    </div>
+    <div class="reel-box">
+      <div class="reel"><div class="line"></div><div class="strip" id="r1"></div></div>
+      <button onclick="stopReel(1)">STOP</button>
+    </div>
+    <div class="reel-box">
+      <div class="reel"><div class="line"></div><div class="strip" id="r2"></div></div>
+      <button onclick="stopReel(2)">STOP</button>
+    </div>
+  </div>
+  <div>
+    <button onclick="startSpin()">SPIN</button>
+  </div>
+
+  <div class="paytable">
+  <b>配当表（中央ライン）</b><br>
+  🍒3つ → 4倍 / 2つ → 2倍<br>
+  🍋3つ → 5倍 / 2つ → 2倍<br>
+  🔔3つ → 8倍 / 2つ → 3倍<br>
+  💎3つ → 15倍 / 2つ → 5倍<br>
+  7️⃣3つ → 40倍 / 2つ → 10倍
+  </div>
+</div>
+
+<button id="rouletteBtn" onclick="openRoulette()">ルーレット</button>
+<button id="backToSlot" onclick="backToSlot()">スロットに戻る</button>
+
+<div class="roulette-wrapper" id="rouletteScreen">
+  <canvas id="rouletteCanvas" width="400" height="400"></canvas>
+  <div class="roulette-ui">
+    <div>かけ番号: <input type="number" id="rouletteBetNumber" min="1" max="36" value="1"></div>
+    <div>掛け金: <span id="rouletteBetAmount">10</span>円
+      <button onclick="changeRouletteBet(-10)">−</button>
+      <button onclick="changeRouletteBet(10)">＋</button>
+    </div>
+    <div>当選番号: <span id="rouletteResult">-</span></div>
+    <button onclick="spinRoulette()">SPIN</button>
+  </div>
+  <div id="rouletteArrow"></div>
+</div>
+
+<div id="effect"></div>
+<div id="chest" onclick="openChest()">🎁 タップ！</div>
+
+<script>
+// ===== 初期設定 =====
+let symbols=["🍒","🍋","🔔","💎","7️⃣"];
+let pay={"🍒":4,"🍋":5,"🔔":8,"💎":15,"7️⃣":40};
+let money=300, bet=10, spinning=false, stopped=[false,false,false], results=[[],[],[]], combo=0, chestFlag=false;
+
+// ===== 音 =====
+function playBeep(freq,dur){let ctx=new (window.AudioContext||window.webkitAudioContext)();let osc=ctx.createOscillator();let gain=ctx.createGain();osc.connect(gain);gain.connect(ctx.destination);osc.frequency.value=freq;osc.start();gain.gain.setValueAtTime(0.2,ctx.currentTime);osc.stop(ctx.currentTime+dur);}
+function winSound(){playBeep(600,0.15);}
+function jackpotSound(){playBeep(200,0.4);}
+function chestSound(){playBeep(900,0.2);}
+
+// ===== リール作成 =====
+function initReels(){
+  for(let i=0;i<3;i++){
+    let strip=document.getElementById("r"+i);
+    strip.innerHTML="";
+    for(let j=0;j<30;j++){
+      let s=document.createElement("div");
+      s.className="symbol";
+      s.textContent=symbols[Math.floor(Math.random()*symbols.length)];
+      strip.appendChild(s);
+    }
+  }
+}
+initReels();
+
+// ===== 掛け金調整 =====
+function changeBet(n){
+  bet+=n;
+  if(bet<10) bet=10;
+  if(bet>money) bet=money;
+  document.getElementById("bet").textContent=bet;
+}
+
+// ===== スロット処理 =====
+function startSpin(){
+  if(spinning||money<bet) return;
+  money-=bet; document.getElementById("money").textContent=money;
+  spinning=true; stopped=[false,false,false];
+  for(let i=0;i<3;i++) document.getElementById("r"+i).classList.add("spin");
+}
+
+function stopReel(i){
+  if(!spinning||stopped[i]) return;
+  stopped[i]=true;
+  let strip=document.getElementById("r"+i); strip.classList.remove("spin");
+  let pos=Math.floor(Math.random()*20);
+  strip.style.transform=`translateY(-${pos*100}px)`;
+  results[i]=[strip.children[pos].textContent,strip.children[pos+1].textContent,strip.children[pos+2].textContent];
+  if(stopped.every(v=>v)){spinning=false;setTimeout(checkWin,300);}
+}
+
+function showEffect(text){let e=document.getElementById("effect"); e.textContent=text; e.style.opacity="1"; setTimeout(()=>e.style.opacity="0",1500);}
+function checkWin(){
+  let total=0;
+  let row=[results[0][1],results[1][1],results[2][1]];
+  let count={};
+  row.forEach(s=>count[s]=(count[s]||0)+1);
+
+  for(let s in count){
+    if(count[s]>=2){
+      if(count[s]===2){ // 2つ揃い
+        if(s==="7️⃣") total += bet*10; 
+        else if(s==="💎") total += bet*5;
+        else if(s==="🔔") total += bet*3;
+        else total += bet*2;
+      } else { // 3つ揃い
+        total += bet*pay[s];
+      }
+    }
+  }
+
+  if(count["7️⃣"]===3){chestFlag=true; document.getElementById("chest").style.display="block"; jackpotSound();}
+  else if(total>0){winSound();}
+
+  if(total>0){money+=total; showEffect(total+"円ゲット！"); combo++;} 
+  else {combo=0; showEffect("RETRY");}
+
+  document.getElementById("combo").textContent="COMBO: "+combo;
+  document.getElementById("money").textContent=money;
+
+  if(money>=500000) document.getElementById("rouletteBtn").style.display="block";
+}
+
+function openChest(){
+  if(!chestFlag) return;
+  chestFlag=false; document.getElementById("chest").style.display="none";
+  chestSound();
+  let bonus=bet*10; money+=bonus;
+  showEffect("宝箱ボーナス "+bonus+"円！"); document.getElementById("money").textContent=money;
+}
+
+// ===== ルーレット =====
+let rouletteBet=10; let rouletteSpinning=false; let rouletteAngle=0;
+function openRoulette(){
+  document.getElementById("slotScreen").style.display="none";
+  document.getElementById("rouletteBtn").style.display="none";
+  document.getElementById("rouletteScreen").style.display="flex";
+  document.getElementById("backToSlot").style.display="block";
+  drawRoulette(rouletteAngle);
+  document.getElementById("rouletteBetAmount").textContent=rouletteBet;
+}
+
+function backToSlot(){
+  document.getElementById("slotScreen").style.display="flex";
+  document.getElementById("rouletteScreen").style.display="none";
+  document.getElementById("backToSlot").style.display="none";
+}
+
+function changeRouletteBet(n){
+  rouletteBet+=n; if(rouletteBet<10) rouletteBet=10; if(rouletteBet>money) rouletteBet=money;
+  document.getElementById("rouletteBetAmount").textContent=rouletteBet;
+}
+
+function drawRoulette(angle){
+  const canvas=document.getElementById("rouletteCanvas"); const ctx=canvas.getContext("2d");
+  const radius=canvas.width/2-20;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const numbers=36;
+  for(let i=0;i<numbers;i++){
+    const start=(i*2*Math.PI)/numbers+angle-Math.PI/2;
+    const end=((i+1)*2*Math.PI)/numbers+angle-Math.PI/2;
+    ctx.beginPath(); ctx.moveTo(canvas.width/2,canvas.height/2); ctx.arc(canvas.width/2,canvas.height/2,radius,start,end);
+    ctx.fillStyle=(i%2==0)?"red":"green"; ctx.fill(); ctx.strokeStyle="gold"; ctx.stroke();
+    ctx.fillStyle="white"; ctx.font="16px Arial";
+    const ang=(start+end)/2; const x=canvas.width/2+Math.cos(ang)*(radius-30); const y=canvas.height/2+Math.sin(ang)*(radius-30);
+    ctx.fillText(i+1,x-8,y+5);
+  }
+}
+
+function spinRoulette(){
+  if(rouletteSpinning||rouletteBet>money) return;
+  money-=rouletteBet; document.getElementById("money").textContent=money;
+  rouletteSpinning=true; let targetNumber=Math.floor(Math.random()*36)+1;
+  let spins=0; let deceleration=0.985; let speed=0.5+Math.random()*1;
+  function animate(){
+    if(speed>0.002){
+      rouletteAngle+=speed; speed*=deceleration; drawRoulette(rouletteAngle); requestAnimationFrame(animate);
+    } else {
+      rouletteAngle=(targetNumber-1)*(2*Math.PI/36)-Math.PI/2; drawRoulette(rouletteAngle);
+      rouletteSpinning=false;
+      document.getElementById("rouletteResult").textContent=targetNumber;
+      let betNumber=parseInt(document.getElementById("rouletteBetNumber").value);
+      if(betNumber===targetNumber) money+=rouletteBet*10;
+      else if(betNumber%2===targetNumber%2) money+=Math.floor(rouletteBet*1.5);
+      document.getElementById("money").textContent=money;
+      showEffect("ルーレット終了！");
+    }
+  }
+  animate();
+}
+</script>
+</body>
+</html>
